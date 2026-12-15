@@ -14,4 +14,4 @@
 - **[I-CARE](https://github.com/sj03090309/yeongwonthon-icare)**: helps parents see what their kid is into and start a real conversation. Flutter, built at Yeongwonthon 2026.
 - **[CodeShow](https://github.com/sj03090309/codeshow-ai-app)**: shows how code runs, step by step, for people learning to program.
 
-<sub>Numbers checked on 2026-12-15.</sub>
+<sub>The numbers on the card refresh daily from public GitHub data.</sub>
