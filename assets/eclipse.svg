@@ -96,7 +96,7 @@
 <path class="ray" d="M596.5 107.5L594.4 86.8" stroke-opacity="0.51" style="--t:4.25s;--p:16.91s;--o:0.51"/>
 <path class="ray" d="M601.2 107.1L598.2 47.3" stroke-opacity="1.00" style="--t:4.28s;--p:17.06s;--o:1.00"/>
 <path class="ray" d="M602.8 107.1L600.7 46.0" stroke-opacity="1.00" style="--t:4.28s;--p:17.10s;--o:1.00"/>
-<path class="ray" d="M604.4 107.0L604.2 92.6" stroke-opacity="0.46" style="--t:4.29s;--p:17.15s;--o:0.46"/>
+<path class="ray" d="M604.4 107.0L604.1 90.0" stroke-opacity="0.48" style="--t:4.29s;--p:17.15s;--o:0.48"/>
 </g>
 <circle cx="606" cy="200" r="87.5" fill="#DDE5F7"/>
 <g clip-path="url(#sun)"><circle class="moon" cx="606" cy="200" r="89" fill="#07080C"/></g>
