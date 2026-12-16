@@ -46,7 +46,7 @@
 <ellipse class="halo" cx="343.8" cy="260" rx="18.1" ry="23.1" fill="url(#pool)" style="--t:2.93s;--p:12.76s"/>
 <ellipse class="halo" cx="359.7" cy="260" rx="30.0" ry="52.0" fill="url(#pool)" style="--t:3.06s;--p:13.21s"/>
 <ellipse class="halo" cx="382.7" cy="260" rx="26.6" ry="43.8" fill="url(#pool)" style="--t:3.25s;--p:13.85s"/>
-<ellipse class="halo" cx="385.9" cy="260" rx="26.6" ry="43.8" fill="url(#pool)" style="--t:3.28s;--p:13.94s"/>
+<ellipse class="halo" cx="386.0" cy="260" rx="27.0" ry="44.8" fill="url(#pool)" style="--t:3.28s;--p:13.95s"/>
 <ellipse class="halo" cx="201.6" cy="366" rx="27.4" ry="45.8" fill="url(#pool)" style="--t:1.73s;--p:8.77s"/>
 <ellipse class="halo" cx="210.1" cy="366" rx="23.5" ry="36.3" fill="url(#pool)" style="--t:1.80s;--p:9.00s"/>
 <ellipse class="halo" cx="234.4" cy="366" rx="25.8" ry="41.8" fill="url(#pool)" style="--t:2.01s;--p:9.69s"/>
@@ -62,10 +62,10 @@
 <ellipse class="halo" cx="211.1" cy="578" rx="25.1" ry="40.1" fill="url(#pool)" style="--t:1.81s;--p:9.03s"/>
 <ellipse class="halo" cx="358.5" cy="578" rx="18.1" ry="23.1" fill="url(#pool)" style="--t:3.05s;--p:13.17s"/>
 <ellipse class="beam" cx="12" cy="384.0" rx="44" ry="222.0" fill="url(#pool)" opacity="0"/>
-<g class="lane" data-name="ContextOS" data-url="https://github.com/sj03090309/ContextOS" data-base="260" data-total="248">
+<g class="lane" data-name="ContextOS" data-url="https://github.com/sj03090309/ContextOS" data-base="260" data-total="250">
 <text x="32" y="198" font-size="15" fill="#E8EAF0" text-anchor="start" font-weight="600">ContextOS</text>
 <text x="32" y="214" font-size="12" fill="#858C9C" text-anchor="start">leaner context for AI coding</text>
-<text x="388" y="198" font-size="12" fill="#B4BAC8" text-anchor="end" class="count">248 commits</text>
+<text x="388" y="198" font-size="12" fill="#B4BAC8" text-anchor="end" class="count">250 commits</text>
 <line x1="32" y1="260" x2="388" y2="260" stroke="url(#horizon)"/>
 <g class="ray" data-day="7" data-n="1" data-h="8.9" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:0.42s;--p:4.41s"><line x1="46.7" y1="260" x2="46.7" y2="251.1" stroke-opacity="0.59"/><line x1="46.7" y1="263" x2="46.7" y2="264.9" stroke-opacity="0.13"/></g>
 <g class="ray" data-day="8" data-n="13" data-h="21.5" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:0.44s;--p:4.47s"><line x1="48.9" y1="260" x2="48.9" y2="238.5" stroke-opacity="1.00"/><line x1="48.9" y1="263" x2="48.9" y2="267.7" stroke-opacity="0.22"/></g>
@@ -106,6 +106,7 @@
 <g class="ray" data-day="166" data-n="6" data-h="15.9" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:3.25s;--p:13.82s"><line x1="381.7" y1="260" x2="381.7" y2="244.1" stroke-opacity="0.78"/><line x1="381.7" y1="263" x2="381.7" y2="266.5" stroke-opacity="0.17"/></g>
 <g class="ray" data-day="167" data-n="18" data-h="24.6" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:3.26s;--p:13.88s"><line x1="383.8" y1="260" x2="383.8" y2="235.4" stroke-opacity="1.00"/><line x1="383.8" y1="263" x2="383.8" y2="268.4" stroke-opacity="0.22"/></g>
 <g class="ray" data-day="168" data-n="26" data-h="28.8" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:3.28s;--p:13.94s"><line x1="385.9" y1="260" x2="385.9" y2="231.2" stroke-opacity="1.00"/><line x1="385.9" y1="263" x2="385.9" y2="269.3" stroke-opacity="0.22"/></g>
+<g class="ray" data-day="169" data-n="2" data-h="10.9" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:3.30s;--p:14.00s"><line x1="388.0" y1="260" x2="388.0" y2="249.1" stroke-opacity="0.62"/><line x1="388.0" y1="263" x2="388.0" y2="265.4" stroke-opacity="0.14"/></g>
 <circle class="pulse" cx="388" cy="260" r="2.5" fill="#E6EDFF"/><circle cx="388" cy="260" r="2.5" fill="#E6EDFF"/></g>
 <g class="lane" data-name="Moarc" data-url="https://github.com/sj03090309/ERPproject" data-base="366" data-total="84">
 <text x="32" y="304" font-size="15" fill="#E8EAF0" text-anchor="start" font-weight="600">Moarc</text>
