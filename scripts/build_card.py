@@ -1,147 +1,116 @@
 #!/usr/bin/env python3
-"""Redraw the profile card (assets/card-dark.svg, assets/card-light.svg).
+"""Redraw the profile eclipse (assets/eclipse.svg, assets/eclipse-narrow.svg).
 
-Numbers come from public GitHub data: contributions in the past year and
-the language mix of public, non-fork repositories. Standard library only.
+Every day of the past year is one step around the sun, clockwise from the top.
+Days with contributions become rays; busier days reach further. The counts come
+from the public contribution calendar, so the drawing matches what visitors see
+on the profile. Standard library only, no token needed.
 
-    GH_TOKEN=... GH_LOGIN=sj03090309 python3 scripts/build_card.py
+    GH_LOGIN=sj03090309 python3 scripts/build_card.py
 """
-import json
+import math
 import os
+import re
 import urllib.request
 
 LOGIN = os.environ.get("GH_LOGIN", "sj03090309")
-TOKEN = os.environ["GH_TOKEN"]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FONT = ("-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif")
 
-MONO = "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace"
-THEMES = {
-    "dark": dict(bg="#0B1019", edge="#222C3B", text="#D6DEEB", key="#7CC4FF", dim="#7D8A9E",
-                 prompt="#7EE787", amber="#F5B84A"),
-    "light": dict(bg="#F6F8FA", edge="#D1D9E0", text="#1F2328", key="#0550AE", dim="#59636E",
-                  prompt="#1A7F37", amber="#9A6700"),
-}
-GLYPH = {"S": [".###.", "#...#", "#....", ".###.", "....#", "#...#", ".###."],
-         "J": ["..###", "...#.", "...#.", "...#.", "...#.", "#..#.", ".##.."]}
-# The lines you edit by hand. "GitHub" is filled in from live data.
-INFO = [("Role", "First-year software student", "text"),
-        ("Building", "ContextOS, AI Dev Team", "text"),
-        ("Shipped", "Moarc, I-CARE, CodeShow", "text"),
-        ("Stack", "TypeScript, Swift, Python, Go, Dart", "text"),
-        ("Tools", "Claude Code, Codex, MCP", "text"),
-        ("Rule", "Local-first. Measure before claiming.", "text"),
-        ("Status", "Measuring ContextOS token savings. Not proven yet.", "amber")]
-RENAME = {"PLpgSQL": "SQL"}
-MAX_LANGS = 7
+# The lines you edit by hand.
+NAME = "Sangjun Choi"
+ROLE = "First-year software student"
+LINES = ["I build small tools, and run them", "before I call them done."]
+NOTE = "Each ray is an active day from my past year on GitHub."
+LABEL = f"{NAME}, {ROLE.lower()}. A solar eclipse whose rays are the active days of the past year on GitHub."
 
-QUERY = """
-query($login: String!) {
-  user(login: $login) {
-    createdAt
-    contributionsCollection { contributionCalendar { totalContributions } }
-    repositories(first: 100, ownerAffiliations: OWNER, isFork: false, privacy: PUBLIC) {
-      nodes { languages(first: 20, orderBy: {field: SIZE, direction: DESC}) { edges { size node { name color } } } }
-    }
-  }
+INK, SOFT, MUTE = "#E8EAF0", "#B4BAC8", "#858C9C"
+# Each text entry is (y, font size). "narrow" is served to phones.
+LAYOUTS = {
+    "eclipse": dict(w=840, h=400, cx=606, cy=200, r=88, x=48,
+                    name=(186, 44), role=(218, 16), lines=[(250, 14), (270, 14)], note=(362, 12.5)),
+    "eclipse-narrow": dict(w=420, h=592, cx=210, cy=196, r=84, x=32,
+                           name=(432, 42), role=(464, 18), lines=[(497, 16), (519, 16)], note=(563, 13.5)),
 }
-"""
 
 
 def fetch():
-    req = urllib.request.Request(
-        "https://api.github.com/graphql",
-        data=json.dumps({"query": QUERY, "variables": {"login": LOGIN}}).encode(),
-        headers={"Authorization": f"bearer {TOKEN}", "User-Agent": "profile-card"})
+    """Return the past year's daily counts, oldest first."""
+    req = urllib.request.Request(f"https://github.com/users/{LOGIN}/contributions",
+                                 headers={"User-Agent": "profile-card", "Accept-Language": "en"})
     with urllib.request.urlopen(req, timeout=30) as res:
-        body = json.load(res)
-    if body.get("errors") or not body.get("data", {}).get("user"):
-        raise SystemExit(f"GitHub API error: {body.get('errors') or body}")
-    user = body["data"]["user"]
-    sizes, colors = {}, {}
-    for repo in user["repositories"]["nodes"]:
-        for edge in repo["languages"]["edges"]:
-            name = RENAME.get(edge["node"]["name"], edge["node"]["name"])
-            sizes[name] = sizes.get(name, 0) + edge["size"]
-            colors[name] = edge["node"]["color"] or "#8B949E"
-    ranked = sorted(sizes.items(), key=lambda kv: -kv[1])
-    top = [(n, colors[n], s) for n, s in ranked[:MAX_LANGS]]
-    rest = sum(s for _, s in ranked[MAX_LANGS:])
-    if rest:
-        top.append(("Other", "#8B949E", rest))
-    if not top:
-        raise SystemExit("No language data returned; keeping the existing card.")
-    return dict(total=user["contributionsCollection"]["contributionCalendar"]["totalContributions"],
-                since=user["createdAt"][:4], langs=top)
+        page = res.read().decode("utf-8")
+    dates = {}
+    for cell in re.findall(r"<td\b[^>]*\bdata-date=[^>]*>", page):
+        dates[re.search(r'\bid="([^"]+)"', cell)[1]] = re.search(r'data-date="([^"]+)"', cell)[1]
+    counts = {}
+    for key, tip in re.findall(r'<tool-tip\b[^>]*\bfor="([^"]+)"[^>]*>([^<]*)<', page):
+        found = re.match(r"\s*(No|[\d,]+) contributions?\b", tip)
+        if key in dates and found:
+            counts[dates[key]] = 0 if found[1] == "No" else int(found[1].replace(",", ""))
+    total = re.search(r"([\d,]+)\s+contributions?\s+in the last year", page)
+    # Stop before drawing anything wrong if GitHub changes the page. The old card stays.
+    if not total or len(counts) < 360 or len(counts) != len(dates):
+        raise SystemExit(f"Could not read the calendar ({len(counts)} of {len(dates)} days); keeping the existing card.")
+    if sum(counts.values()) != int(total[1].replace(",", "")):
+        raise SystemExit(f"Daily counts add up to {sum(counts.values())}, the page says {total[1]}; "
+                         "keeping the existing card.")
+    return [counts[day] for day in sorted(counts)]
 
 
-def text(x, y, s, size, fill, weight=400):
-    return f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" fill="{fill}">{s}</text>'
+def text(x, pos, s, fill, extra=""):
+    return f'<text x="{x}" y="{pos[0]}" font-size="{pos[1]}" fill="{fill}"{extra}>{s}</text>'
 
 
-def reveal(delay, inner):
-    """Show `inner` after `delay` seconds. Without SMIL support it is simply visible."""
-    return f'<g><set attributeName="opacity" to="0" begin="0s" dur="{delay:.2f}s"/>{inner}</g>'
+def card(days, o):
+    w, h, cx, cy, r = o["w"], o["h"], o["cx"], o["cy"], o["r"]
+    peak = max(max(days), 1)
+    rays, ticks = [], []
+    for i, n in enumerate(days):
+        turn = 2 * math.pi * i / len(days) - math.pi / 2
+        c, s = math.cos(turn), math.sin(turn)
+        inner = r + 5
 
+        def line(length):
+            outer = inner + length
+            return f"M{cx + c * inner:.1f} {cy + s * inner:.1f}L{cx + c * outer:.1f} {cy + s * outer:.1f}"
 
-def card(c, data):
-    langs, total_size = data["langs"], sum(s for _, _, s in data["langs"])
-    info = INFO + [("GitHub", f"{data['total']:,} contributions in the past year", "text")]
-    p = [f'<rect x="0.5" y="0.5" width="839" height="413" rx="12" fill="{c["bg"]}" stroke="{c["edge"]}"/>',
-         f'<text x="40" y="44" font-size="13"><tspan fill="{c["prompt"]}" font-weight="700">$</tspan>'
-         f'<tspan fill="{c["text"]}" dx="8">fetch {LOGIN}</tspan></text>']
-    cell, ox, oy = 17, 40, 82
-    mono = []
-    for li, ch in enumerate("SJ"):
-        for r, row in enumerate(GLYPH[ch]):
-            for col, v in enumerate(row):
-                if v == "#":
-                    mono.append(f'<rect x="{ox + li * 6 * cell + col * cell}" y="{oy + r * cell}" '
-                                f'width="{cell - 2}" height="{cell - 2}" rx="2" fill="{c["key"]}"/>')
-    mono.append(text(40, 236, "Sangjun Choi", 13, c["text"], 700))
-    mono.append(text(40, 256, f"on GitHub since {data['since']}", 12, c["dim"]))
-    p.append(reveal(0.35, "".join(mono)))
-    x0 = 268
-    p.append(reveal(0.35,
-                    f'<text x="{x0}" y="94" font-size="14" font-weight="700"><tspan fill="{c["key"]}">sangjun</tspan>'
-                    f'<tspan fill="{c["dim"]}">@</tspan><tspan fill="{c["key"]}">github</tspan></text>'
-                    f'<line x1="{x0}" y1="106" x2="{x0 + 118}" y2="106" stroke="{c["dim"]}" stroke-dasharray="5 3"/>'))
-    for i, (k, v, col) in enumerate(info):
-        y = 132 + i * 24
-        p.append(reveal(0.5 + i * 0.11, text(x0, y, k, 13, c["key"], 700) + text(x0 + 92, y, v, 13, c[col])))
-    # language bar across the full width
-    bar, cx, gap = [], 40.0, 2
-    usable = 760 - gap * (len(langs) - 1)
-    for _, color, size in langs:
-        w = usable * size / total_size
-        bar.append(f'<rect x="{cx:.1f}" y="322" width="{w:.1f}" height="10" rx="2" fill="{color}"/>')
-        cx += w + gap
-    legend, used = "", 0
-    for name, color, size in langs:
-        if name == "Other":
+        ticks.append(line(2))  # every day gets a tick, so the ring is whole before the rays appear
+        if not n:
             continue
-        label = f" {name} {round(size * 100 / total_size)}%   "
-        if used + len(label) + 1 > 104:      # keep the legend inside the card
-            break
-        used += len(label) + 1
-        legend += f'<tspan fill="{color}">■</tspan><tspan fill="{c["dim"]}">{label}</tspan>'
-    p.append(reveal(1.5, "".join(bar) + f'<text x="40" y="352" font-size="11" xml:space="preserve">{legend}</text>'))
-    p.append(reveal(1.75,
-                    f'<text x="40" y="388" font-size="13"><tspan fill="{c["prompt"]}" font-weight="700">$</tspan>'
-                    f'<tspan fill="{c["text"]}" dx="8">_<animate attributeName="fill-opacity" values="1;0" '
-                    f'calcMode="discrete" dur="1.1s" repeatCount="indefinite"/></tspan></text>'))
-    label = f"sangjun@github, {info[0][1].lower()} building {info[1][1]}. {info[-1][1]}."
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 414" width="840" height="414" '
-            f'font-family="{MONO}" role="img" aria-label="{label}">\n' + "\n".join(p) + "\n</svg>\n")
+        # Rays appear in date order. Without SMIL support they are simply visible.
+        start = 0.4 + 2.2 * i / len(days)
+        end = start + 0.5
+        rays.append(f'<path d="{line(8 + 78 * math.sqrt(n / peak))}" stroke-opacity="{0.45 + 0.55 * min(1, n / 40):.2f}">'
+                    f'<animate attributeName="opacity" values="0;0;1" keyTimes="0;{start / end:.3f};1" '
+                    f'dur="{end:.2f}s" fill="freeze"/></path>')
+    body = [
+        '<defs><radialGradient id="glow"><stop offset=".44" stop-color="#B9C7E6" stop-opacity=".42"/>'
+        '<stop offset=".62" stop-color="#7F92C0" stop-opacity=".13"/>'
+        '<stop offset="1" stop-color="#7F92C0" stop-opacity="0"/></radialGradient>'
+        f'<clipPath id="frame"><rect width="{w}" height="{h}" rx="14"/></clipPath></defs>',
+        f'<rect width="{w}" height="{h}" rx="14" fill="#090B10"/>',
+        f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="13.5" fill="none" stroke="#FFF" stroke-opacity=".07"/>',
+        f'<g clip-path="url(#frame)"><circle cx="{cx}" cy="{cy}" r="{r * 2.27:.0f}" fill="url(#glow)">'
+        '<animate attributeName="opacity" values="1;.72;1" dur="7s" repeatCount="indefinite"/></circle></g>',
+        f'<g stroke="#E6EDFF" stroke-width="1.3" stroke-linecap="round"><path d="{"".join(ticks)}" stroke-opacity=".28"/>',
+        *rays, "</g>",
+        f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="#07080C" stroke="#F3F6FF" stroke-opacity=".85" stroke-width="1.2"/>',
+        text(o["x"], o["name"], NAME, INK, ' font-weight="600" letter-spacing="-1.2"'),
+        text(o["x"], o["role"], ROLE, SOFT),
+        *(text(o["x"], pos, line, MUTE) for pos, line in zip(o["lines"], LINES)),
+        text(o["x"], o["note"], NOTE, MUTE),
+    ]
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+            f'font-family="{FONT}" role="img" aria-label="{LABEL}">\n' + "\n".join(body) + "\n</svg>\n")
 
 
 def main():
-    data = fetch()
-    for name, colors in THEMES.items():
-        path = os.path.join(ROOT, "assets", f"card-{name}.svg")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(card(colors, data))
-    langs = ", ".join(f"{n} {round(s * 100 / sum(x[2] for x in data['langs']))}%" for n, _, s in data["langs"])
-    print(f"contributions: {data['total']:,}\nlanguages: {langs}")
+    days = fetch()
+    for name, layout in LAYOUTS.items():
+        with open(os.path.join(ROOT, "assets", f"{name}.svg"), "w", encoding="utf-8") as f:
+            f.write(card(days, layout))
+    print(f"days: {len(days)}\nactive days: {sum(n > 0 for n in days)}\ncontributions: {sum(days):,}")
 
 
 if __name__ == "__main__":

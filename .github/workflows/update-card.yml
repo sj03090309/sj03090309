@@ -19,9 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Redraw the card from public GitHub data
+      - name: Redraw the card from the public contribution calendar
         env:
-          GH_TOKEN: ${{ github.token }}
           GH_LOGIN: ${{ github.repository_owner }}
         run: python3 scripts/build_card.py
 
