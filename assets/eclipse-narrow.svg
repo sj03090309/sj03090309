@@ -80,6 +80,7 @@
 <path d="M200.9 107.5L198.8 86.8" stroke-opacity="0.51"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.837;1" dur="3.06s" fill="freeze"/></path>
 <path d="M205.4 107.1L202.4 47.3" stroke-opacity="1.00"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.838;1" dur="3.08s" fill="freeze"/></path>
 <path d="M207.0 107.1L204.9 46.0" stroke-opacity="1.00"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.838;1" dur="3.09s" fill="freeze"/></path>
+<path d="M208.5 107.0L208.2 92.6" stroke-opacity="0.46"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.838;1" dur="3.09s" fill="freeze"/></path>
 </g>
 <circle cx="210" cy="196" r="84" fill="#07080C" stroke="#F3F6FF" stroke-opacity=".85" stroke-width="1.2"/>
 <text x="32" y="432" font-size="42" fill="#E8EAF0" font-weight="600" letter-spacing="-1.2">Sangjun Choi</text>
