@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sangjun Choi: what I have been working on</title>
+<meta name="description" content="A timeline of the days I committed to my public projects.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 13V7M8 13V3M12 13V9' stroke='%23E8EAF0' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark }
+  * { margin: 0; box-sizing: border-box }
+  body { min-height: 100vh; display: grid; place-content: center; padding: 24px 16px; background: #090B10; color: #B4BAC8;
+    font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif }
+  main { width: min(1040px, calc(100vw - 32px)) }
+  @media (max-width: 600px) { main { width: min(420px, calc(100vw - 16px)) } body { padding: 12px 8px } }
+  #chart { touch-action: pan-y; border-radius: 14px; outline: none }
+  #chart:focus-visible { box-shadow: 0 0 0 2px #7F92C0 }
+  #chart svg { display: block; width: 100%; height: auto }
+  #chart a { cursor: pointer }
+  #chart a:hover text, #chart a:focus-visible text { text-decoration: underline }
+  .lane { transition: opacity .25s }
+  .hot { stroke: #fff !important }
+  #cursor { transition: opacity .2s }
+  #readout { min-height: 24px; margin: 0 16px 8px; text-align: center; color: #E8EAF0; font-variant-numeric: tabular-nums }
+  p.links { margin-top: 12px; text-align: center }
+  a { color: #B4BAC8 }
+</style>
+</head>
+<body>
+<main>
+  <div id="readout" aria-live="polite"></div>
+  <div id="chart" tabindex="0" aria-label="Timeline of commit days. Use the left and right arrow keys to read a day."></div>
+  <p class="links"><a href="https://github.com/sj03090309">Back to my GitHub profile</a></p>
+</main>
+<script>
+"use strict";
+// The workflow commits fresh drawings to main. Its commits do not rebuild Pages,
+// so read from the repository first and keep the local copy as a fallback.
+const RAW = "https://raw.githubusercontent.com/sj03090309/sj03090309/main/assets/";
+const phone = matchMedia("(max-width: 600px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
+const chart = document.getElementById("chart"), readout = document.getElementById("readout");
+const NS = "http://www.w3.org/2000/svg";
+let svg, lanes = [], rays = [], cursor, start, span, x0, x1, day = null, source = "";
+
+async function load() {
+  const name = phone.matches ? "timeline-narrow.svg" : "timeline.svg";
+  for (const url of [RAW + name, name]) {
+    try {
+      const response = await fetch(url, { cache: "no-cache" });
+      if (!response.ok) continue;
+      const body = await response.text();
+      if (body !== source) { source = body; draw(body); }
+      return;
+    } catch (error) { /* try the next source */ }
+  }
+  if (!source) readout.innerHTML = 'Couldn’t load the timeline. <a href="https://github.com/sj03090309">See my GitHub profile</a>';
+}
+
+function draw(body) {
+  const parsed = new DOMParser().parseFromString(body, "image/svg+xml").documentElement;
+  chart.replaceChildren(document.importNode(parsed, true));
+  svg = chart.firstElementChild;
+  svg.removeAttribute("role");
+  for (const t of svg.querySelectorAll("text"))
+    t.textContent = t.textContent.replace(/ ?(Click|Tap) to explore\./, "");
+  start = new Date(svg.dataset.start + "T00:00:00Z");
+  span = +svg.dataset.span; x0 = +svg.dataset.x0; x1 = +svg.dataset.x1;
+  rays = [];
+  lanes = [...svg.querySelectorAll(".lane")].map(node => {
+    const lane = { node, base: +node.dataset.base, name: node.dataset.name, total: node.dataset.total,
+      count: node.querySelector(".count"), days: new Map() };
+    lane.label = lane.count.textContent.replace(/^\d+/, "");
+    for (const g of node.querySelectorAll(".ray")) {
+      const ray = { g, lane, day: +g.dataset.day, n: +g.dataset.n, h: +g.dataset.h, line: g.firstElementChild, scale: 1 };
+      lane.days.set(ray.day, ray.n);
+      rays.push(ray);
+    }
+    // The project name and description open its repository.
+    const link = document.createElementNS(NS, "a");
+    link.setAttribute("href", node.dataset.url);
+    const [title, about] = node.querySelectorAll("text");
+    node.insertBefore(link, title);
+    link.append(title, about);
+    return lane;
+  });
+  cursor = document.createElementNS(NS, "line");
+  cursor.id = "cursor";
+  cursor.setAttribute("y1", lanes[0].base - 66);
+  cursor.setAttribute("y2", lanes[lanes.length - 1].base + 14);
+  cursor.setAttribute("stroke", "#B9C7E6");
+  cursor.setAttribute("stroke-opacity", ".45");
+  cursor.style.opacity = 0;
+  svg.insertBefore(cursor, lanes[0].node);
+  day = null;
+  show(null);
+}
+
+const dateText = d => new Date(start.getTime() + d * 864e5).toLocaleDateString("en-US",
+  { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const xOf = d => x0 + d / span * (x1 - x0);
+
+function show(d, near) {
+  day = d;
+  for (const lane of lanes) {
+    lane.node.style.opacity = near && near !== lane ? .4 : 1;
+    lane.count.textContent = (d === null ? lane.total : lane.days.get(d) || 0) + lane.label;
+  }
+  for (const ray of rays) ray.g.classList.toggle("hot", ray.day === d);
+  cursor.style.opacity = d === null ? 0 : 1;
+  if (d === null) {
+    readout.textContent = phone.matches ? "Drag across the timeline to read a day." : "Move across the timeline to read a day.";
+    return;
+  }
+  cursor.setAttribute("x1", xOf(d)); cursor.setAttribute("x2", xOf(d));
+  const total = lanes.reduce((sum, lane) => sum + (lane.days.get(d) || 0), 0);
+  readout.textContent = `${dateText(d)}: ${total} ${total === 1 ? "commit" : "commits"}`;
+}
+
+function point(event) {
+  if (!svg) return;
+  const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  if (p.x < x0 - 6 || p.x > x1 + 6 || p.y < lanes[0].base - 70) return show(null);
+  let d = Math.max(0, Math.min(span, Math.round((p.x - x0) / (x1 - x0) * span)));
+  for (const step of [0, -1, 1, -2, 2]) {          // thin lines: snap to a neighbouring day
+    if (rays.some(ray => ray.day === d + step)) { d += step; break; }
+  }
+  const near = lanes.find(lane => p.y > lane.base - (phone.matches ? 66 : 46) && p.y < lane.base + 24);
+  show(d, near);
+}
+
+chart.addEventListener("pointermove", point);
+chart.addEventListener("pointerdown", point);
+chart.addEventListener("pointerleave", event => { if (event.pointerType === "mouse" && svg) show(null); });
+chart.addEventListener("keydown", event => {
+  if (!svg) return;
+  if (event.key === "Escape") return show(null);
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const active = [...new Set(rays.map(ray => ray.day))].sort((a, b) => a - b);
+  const next = step > 0 ? active.find(d => day === null || d > day) : [...active].reverse().find(d => day === null || d < day);
+  if (next !== undefined) show(next);
+});
+
+// Lines near the pointer rise like a wave.
+function frame() {
+  for (const ray of rays) {
+    const d = day === null ? Infinity : Math.abs(ray.day - day);
+    const target = 1 + .55 * Math.exp(-Math.pow(d / 3, 2));
+    if (Math.abs(target - ray.scale) < .002) continue;
+    ray.scale += (target - ray.scale) * (still.matches ? 1 : .18);
+    ray.line.setAttribute("y2", (ray.lane.base - ray.h * ray.scale).toFixed(1));
+  }
+  requestAnimationFrame(frame);
+}
+
+phone.addEventListener("change", () => { source = ""; load(); });
+load().then(frame);
+setInterval(() => { if (day === null) load(); }, 10 * 60 * 1000);
+</script>
+</body>
+</html>

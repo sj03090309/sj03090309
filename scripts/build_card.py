@@ -1,147 +1,216 @@
 #!/usr/bin/env python3
-"""Redraw the profile eclipse (assets/eclipse.svg, assets/eclipse-narrow.svg).
+"""Redraw the profile timeline (assets/timeline.svg, assets/timeline-narrow.svg).
 
-Every day of the past year is one step around the sun, clockwise from the top.
-Days with contributions become rays; busier days reach further. The counts come
-from the public contribution calendar, so the drawing matches what visitors see
-on the profile. Standard library only, no token needed.
+It picks the public projects I work on most and draws one lane each: a line of
+light for every day with a commit. Only public, non-fork repositories are read.
+The same drawings are copied to docs/ for the interactive page. Standard
+library only; GH_TOKEN is optional and only raises the API rate limit.
 
     GH_LOGIN=sj03090309 python3 scripts/build_card.py
 """
-import math
+import datetime as dt
+import html
+import json
 import os
-import re
 import urllib.request
 
 LOGIN = os.environ.get("GH_LOGIN", "sj03090309")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONT = ("-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif")
+FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif"
+KST = dt.timezone(dt.timedelta(hours=9))
 
 # The lines you edit by hand.
 NAME = "Sangjun Choi"
 ROLE = "First-year software student"
 LINES = ["I build small tools, and run them", "before I call them done."]
-NOTE = "Each ray is an active day from my past year on GitHub."
-LABEL = f"{NAME}, {ROLE.lower()}. A solar eclipse whose rays are the active days of the past year on GitHub."
+# Nicer names for some repositories. Others show their repository name and description.
+LABELS = {"ContextOS": ("ContextOS", "leaner context for AI coding"),
+          "AI_team": ("AI Dev Team", "task queue in, git commits out"),
+          "ERPproject": ("Moarc", "delivery records as proof"),
+          "yeongwonthon-icare": ("I-CARE", "family app from a hackathon"),
+          "codeshow-ai-app": ("CodeShow", "step through code as it runs"),
+          "schedulemg": ("Daily Brief", "my day on one screen")}
+HIDE = set()          # repository names that should never appear
+LANES = 4             # how many projects to show
+MONTHS = 6            # how far back the timeline goes
+RECENT = 90           # "frequent" means: most days with commits in this many days
+MIN_DAYS = 2          # a single busy day is not "frequent"
 
-INK, SOFT, MUTE = "#E8EAF0", "#B4BAC8", "#858C9C"
-# Each text entry is (y, font size). "narrow" is served to phones.
-LAYOUTS = {
-    "eclipse": dict(w=840, h=400, cx=606, cy=200, r=88, x=48, moon=(150, 60),
-                    name=(186, 44), role=(218, 16), lines=[(250, 14), (270, 14)], note=(362, 12.5)),
-    "eclipse-narrow": dict(w=420, h=592, cx=210, cy=196, r=84, x=32, moon=(50, 145),
-                           name=(432, 42), role=(464, 18), lines=[(497, 16), (519, 16)], note=(563, 13.5)),
-}
-
-
-def fetch():
-    """Return the past year's daily counts, oldest first."""
-    req = urllib.request.Request(f"https://github.com/users/{LOGIN}/contributions",
-                                 headers={"User-Agent": "profile-card", "Accept-Language": "en"})
-    with urllib.request.urlopen(req, timeout=30) as res:
-        page = res.read().decode("utf-8")
-    dates = {}
-    for cell in re.findall(r"<td\b[^>]*\bdata-date=[^>]*>", page):
-        dates[re.search(r'\bid="([^"]+)"', cell)[1]] = re.search(r'data-date="([^"]+)"', cell)[1]
-    counts = {}
-    for key, tip in re.findall(r'<tool-tip\b[^>]*\bfor="([^"]+)"[^>]*>([^<]*)<', page):
-        found = re.match(r"\s*(No|[\d,]+) contributions?\b", tip)
-        if key in dates and found:
-            counts[dates[key]] = 0 if found[1] == "No" else int(found[1].replace(",", ""))
-    total = re.search(r"([\d,]+)\s+contributions?\s+in the last year", page)
-    # Stop before drawing anything wrong if GitHub changes the page. The old card stays.
-    if not total or len(counts) < 360 or len(counts) != len(dates):
-        raise SystemExit(f"Could not read the calendar ({len(counts)} of {len(dates)} days); keeping the existing card.")
-    if sum(counts.values()) != int(total[1].replace(",", "")):
-        raise SystemExit(f"Daily counts add up to {sum(counts.values())}, the page says {total[1]}; "
-                         "keeping the existing card.")
-    return [counts[day] for day in sorted(counts)]
+INK, SOFT, MUTE, RAY = "#E8EAF0", "#B4BAC8", "#858C9C", "#E6EDFF"
 
 
-def text(x, pos, s, fill, extra=""):
-    return f'<text x="{x}" y="{pos[0]}" font-size="{pos[1]}" fill="{fill}"{extra}>{s}</text>'
+def api(path):
+    headers = {"User-Agent": "profile-card", "Accept": "application/vnd.github+json"}
+    if os.environ.get("GH_TOKEN"):
+        headers["Authorization"] = f"Bearer {os.environ['GH_TOKEN']}"
+    items, page = [], 1
+    while True:
+        url = f"https://api.github.com{path}{'&' if '?' in path else '?'}per_page=100&page={page}"
+        # Any error stops the run, so the last good drawing stays.
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as res:
+            batch = json.load(res)
+        items += batch
+        if len(batch) < 100:
+            return items
+        page += 1
 
 
-# The still picture is the finished eclipse. Everything that moves sits inside the
-# media query, so people who ask their device for less motion get the still one.
-# {dx}/{dy}: where the moon starts, relative to the sun. Rays start hidden behind it.
+def window(today):
+    month = today.year * 12 + today.month - 1 - (MONTHS - 1)
+    return dt.date(month // 12, month % 12 + 1, 1)
+
+
+def fetch(today):
+    """Return the chosen projects, most frequent first."""
+    start = window(today)
+    since = dt.datetime.combine(start, dt.time(), KST).astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    found = []
+    for repo in api(f"/users/{LOGIN}/repos?type=owner"):
+        name = repo["name"]
+        if repo["private"] or repo["fork"] or name == LOGIN or name in HIDE or repo["pushed_at"] < since:
+            continue
+        days = {}
+        for commit in api(f"/repos/{LOGIN}/{name}/commits?author={LOGIN}&since={since}"):
+            stamp = commit["commit"]["author"]["date"].replace("Z", "+00:00")
+            day = dt.datetime.fromisoformat(stamp).astimezone(KST).date()
+            if start <= day <= today:
+                days[day] = days.get(day, 0) + 1
+        recent = sum((today - day).days < RECENT for day in days)
+        if recent >= MIN_DAYS:
+            label, about = LABELS.get(name, (name, repo["description"] or repo["language"] or ""))
+            found.append(dict(label=label, about=about if len(about) <= 30 else about[:29].rstrip() + "…",
+                              url=repo["html_url"], days=days, rank=(recent, sum(days.values()))))
+    if not found:
+        raise SystemExit("No active public project found; keeping the existing card.")
+    return sorted(found, key=lambda p: p["rank"], reverse=True)[:LANES]
+
+
 STYLE = """
 @media (prefers-reduced-motion: no-preference) {{
-  .moon {{ animation: cross 2.4s cubic-bezier(.35,.1,.25,1) both }}
-  .corona {{ animation: appear 1.6s 1.9s both, breathe 8s 3.5s ease-in-out infinite }}
-  .rim {{ animation: appear .8s 1.9s both }}
-  .glint {{ animation: flash 1.5s 1.75s ease-out both }}
-  .ray {{ transform-origin: {cx}px {cy}px; animation: grow .9s var(--t) cubic-bezier(.2,.7,.2,1) both,
-          pass 14s var(--p) ease-in-out infinite }}
+  .ray {{ animation: grow .9s var(--t) cubic-bezier(.2,.7,.2,1) both, pass 10s var(--p) ease-in-out infinite }}
+  .halo {{ animation: appear 1.4s var(--t) both, breathe 7s var(--p) ease-in-out infinite }}
+  .beam {{ animation: sweep 10s 4.5s linear infinite }}
+  .pulse {{ animation: pulse 2.4s ease-out infinite }}
 }}
-@keyframes cross {{ from {{ transform: translate({dx}px,{dy}px) }} }}
+.pulse {{ transform-box: fill-box; transform-origin: center; opacity: 0 }}
+@keyframes grow {{ from {{ transform: scaleY(0); opacity: 0 }} }}
 @keyframes appear {{ from {{ opacity: 0 }} }}
-@keyframes breathe {{ 50% {{ opacity: .7 }} }}
-@keyframes flash {{ 0% {{ opacity: 0 }} 30% {{ opacity: 1 }} 100% {{ opacity: 0 }} }}
-@keyframes grow {{ from {{ transform: scale(.5) }} }}
-@keyframes pass {{ 6% {{ stroke-opacity: 1; stroke-width: 1.7 }} 16% {{ stroke-opacity: var(--o); stroke-width: 1.3 }} }}
+@keyframes breathe {{ 50% {{ opacity: .55 }} }}
+@keyframes sweep {{ from {{ transform: translateX(0); opacity: 1 }} to {{ transform: translateX({span}px); opacity: 1 }} }}
+@keyframes pass {{ 5% {{ stroke: #fff; stroke-width: calc(var(--w) * 1.35) }} 16% {{ stroke: #E6EDFF; stroke-width: var(--w) }} }}
+@keyframes pulse {{ from {{ transform: scale(1); opacity: .7 }} to {{ transform: scale(4); opacity: 0 }} }}
 """
 
 
-def card(days, o):
-    w, h, cx, cy, r = o["w"], o["h"], o["cx"], o["cy"], o["r"]
-    peak = max(max(days), 1)
-    first = next((i for i, n in enumerate(days) if n), 0)
-    rays, ticks = [], []
-    for i, n in enumerate(days):
-        turn = 2 * math.pi * i / len(days) - math.pi / 2
-        c, s = math.cos(turn), math.sin(turn)
-        inner = r + 5
+def text(x, y, s, size, fill, anchor="start", extra=""):
+    return (f'<text x="{x}" y="{y}" font-size="{size}" fill="{fill}" text-anchor="{anchor}"{extra}>'
+            f'{html.escape(str(s))}</text>')
 
-        def line(length):
-            outer = inner + length
-            return f"M{cx + c * inner:.1f} {cy + s * inner:.1f}L{cx + c * outer:.1f} {cy + s * outer:.1f}"
 
-        ticks.append(line(2))  # every day gets a tick, so the ring stays whole
-        if n:
-            start = 2.3 + 2 * (i - first) / (len(days) - first)  # rays grow in date order
-            sweep = 5.2 + 12 * (i - first) / (len(days) - first)  # then a light keeps passing over them
-            shine = f"{0.45 + 0.55 * min(1, n / 40):.2f}"
-            rays.append(f'<path class="ray" d="{line(8 + 78 * math.sqrt(n / peak))}" '
-                        f'stroke-opacity="{shine}" style="--t:{start:.2f}s;--p:{sweep:.2f}s;--o:{shine}"/>')
-    dx, dy = o["moon"]
-    # The last sliver of sun is on the side the moon travels towards.
-    far = math.hypot(dx, dy)
-    gx, gy = cx - r * dx / far, cy - r * dy / far
-    body = [
-        f"<style>{STYLE.format(dx=dx, dy=dy, cx=cx, cy=cy)}</style>",
-        '<defs><radialGradient id="glow"><stop offset=".44" stop-color="#B9C7E6" stop-opacity=".42"/>'
-        '<stop offset=".62" stop-color="#7F92C0" stop-opacity=".13"/>'
-        '<stop offset="1" stop-color="#7F92C0" stop-opacity="0"/></radialGradient>'
-        '<radialGradient id="spark"><stop offset="0" stop-color="#FFF"/><stop offset=".12" stop-color="#F3F6FF" stop-opacity=".9"/>'
-        '<stop offset=".35" stop-color="#B9C7E6" stop-opacity=".25"/><stop offset="1" stop-color="#B9C7E6" stop-opacity="0"/></radialGradient>'
-        f'<clipPath id="frame"><rect width="{w}" height="{h}" rx="14"/></clipPath>'
-        f'<clipPath id="sun"><circle cx="{cx}" cy="{cy}" r="{r}"/></clipPath></defs>',
-        f'<rect width="{w}" height="{h}" rx="14" fill="#090B10"/>',
-        f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="13.5" fill="none" stroke="#FFF" stroke-opacity=".07"/>',
-        f'<g clip-path="url(#frame)"><circle class="corona" cx="{cx}" cy="{cy}" r="{r * 2.27:.0f}" fill="url(#glow)"/></g>',
-        f'<g fill="none" stroke="#E6EDFF" stroke-width="1.3" stroke-linecap="round">'
-        f'<path class="rim" d="{"".join(ticks)}" stroke-opacity=".28"/>',
-        *rays, "</g>",
-        f'<circle cx="{cx}" cy="{cy}" r="{r - 0.5}" fill="#DDE5F7"/>',
-        f'<g clip-path="url(#sun)"><circle class="moon" cx="{cx}" cy="{cy}" r="{r + 1}" fill="#07080C"/></g>',
-        f'<circle class="rim" cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#F3F6FF" stroke-opacity=".85" stroke-width="1.2"/>',
-        f'<circle class="glint" cx="{gx:.1f}" cy="{gy:.1f}" r="46" fill="url(#spark)" opacity="0"/>',
-        text(o["x"], o["name"], NAME, INK, ' font-weight="600" letter-spacing="-1.2"'),
-        text(o["x"], o["role"], ROLE, SOFT),
-        *(text(o["x"], pos, line, MUTE) for pos, line in zip(o["lines"], LINES)),
-        text(o["x"], o["note"], NOTE, MUTE),
-    ]
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-            f'font-family="{FONT}" role="img" aria-label="{LABEL}">\n' + "\n".join(body) + "\n</svg>\n")
+def card(projects, today, narrow):
+    start = window(today)
+    span = max((today - start).days, 1)
+    w, pad = (420, 32) if narrow else (840, 40)
+    x0, x1 = (32, 388) if narrow else (232, 744)
+    top, lane = (176, 106) if narrow else (122, 78)
+    bottom = top + lane * len(projects)
+    h = bottom + (90 if narrow else 58)
+    width = 1.5 if narrow else 2.2
+    peak = max(max(p["days"].values()) for p in projects)
+
+    def x_of(day):
+        return x0 + (day - start).days / span * (x1 - x0)
+
+    def timing(x):
+        q = (x - x0) / (x1 - x0)
+        return f"--t:{0.3 + 3 * q:.2f}s;--p:{4.0 + 10 * q:.2f}s"  # the beam reaches x at --p + .5s
+
+    bold = ' font-weight="600"'
+    body = [text(pad, 58, NAME, 32 if narrow else 34, INK, extra=bold + ' letter-spacing="-0.8"'),
+            text(pad, 84, ROLE, 15, SOFT)]
+    if narrow:
+        body += [text(pad, 112 + 20 * i, line, 14, MUTE) for i, line in enumerate(LINES)]
+    else:
+        body += [text(800, 58 + 22 * i, line, 14, MUTE, "end") for i, line in enumerate(LINES)]
+    month = start
+    while month <= today:
+        x = x_of(month)
+        body.append(f'<line x1="{x:.1f}" y1="{top}" x2="{x:.1f}" y2="{bottom - 8}" stroke="#FFF" stroke-opacity=".045"/>')
+        if x1 - x > 14:
+            body.append(text(f"{x:.1f}", bottom + 14, f"{month:%b}", 12, MUTE))
+        month = (month.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+
+    halos, lanes = [], []
+    for i, p in enumerate(projects):
+        base = top + lane * i + (84 if narrow else 56)
+        days, total = p["days"], sum(p["days"].values())
+        lanes.append(f'<g class="lane" data-name="{html.escape(p["label"])}" data-url="{html.escape(p["url"])}" '
+                     f'data-base="{base}" data-total="{total}">')
+        if narrow:
+            lanes += [text(x0, base - 62, p["label"], 15, INK, extra=bold), text(x0, base - 46, p["about"], 12, MUTE),
+                      text(x1, base - 62, f"{total} commits", 12, SOFT, "end", ' class="count"')]
+        else:
+            lanes += [text(pad, base - 15, p["label"], 16, INK, extra=bold), text(pad, base + 3, p["about"], 12, MUTE),
+                      text(800, base - 2, total, 16, SOFT, "end", ' class="count"')]
+        lanes.append(f'<line x1="{x0}" y1="{base}" x2="{x1}" y2="{base}" stroke="url(#horizon)"/>')
+        weeks = {}
+        for day, n in days.items():
+            weeks.setdefault((day - start).days // 7, []).append((day, n))
+        for _, items in sorted(weeks.items()):
+            amount = sum(n for _, n in items)
+            cx = sum(x_of(d) * n for d, n in items) / amount
+            power = min(1, (amount / 45) ** .5)
+            halos.append(f'<ellipse class="halo" cx="{cx:.1f}" cy="{base}" rx="{(16 if narrow else 24) + 14 * power:.1f}" '
+                         f'ry="{18 + 34 * power:.1f}" fill="url(#pool)" style="{timing(cx)}"/>')
+        for day, n in sorted(days.items()):
+            x = x_of(day)
+            tall = 4 + (36 if narrow else 44) * (n / peak) ** .5
+            shine = .55 + .45 * min(1, n / 12)
+            lanes.append(
+                f'<g class="ray" data-day="{(day - start).days}" data-n="{n}" data-h="{tall:.1f}" stroke="{RAY}" '
+                f'stroke-width="{width}" stroke-linecap="round" style="transform-origin:0 {base}px;--w:{width}px;{timing(x)}">'
+                f'<line x1="{x:.1f}" y1="{base}" x2="{x:.1f}" y2="{base - tall:.1f}" stroke-opacity="{shine:.2f}"/>'
+                f'<line x1="{x:.1f}" y1="{base + 3}" x2="{x:.1f}" y2="{base + 3 + tall * .22:.1f}" '
+                f'stroke-opacity="{shine * .22:.2f}"/></g>')
+        lanes.append(f'<circle class="pulse" cx="{x1}" cy="{base}" r="2.5" fill="{RAY}"/>'
+                     f'<circle cx="{x1}" cy="{base}" r="2.5" fill="{RAY}"/></g>')
+    foot = bottom + 42
+    if narrow:
+        body += [text(pad, foot, "Each line of light is a day I committed", 12.5, MUTE),
+                 text(pad, foot + 18, "in my public repos. Tap to explore.", 12.5, MUTE)]
+    else:
+        body.append(text(pad, foot - 4, "Each line of light is a day I committed in my public repositories. "
+                                        "Click to explore.", 12.5, MUTE))
+    defs = ('<radialGradient id="pool"><stop offset="0" stop-color="#8FA3D8" stop-opacity=".26"/>'
+            '<stop offset=".55" stop-color="#7F92C0" stop-opacity=".08"/>'
+            '<stop offset="1" stop-color="#7F92C0" stop-opacity="0"/></radialGradient>'
+            f'<linearGradient id="horizon" gradientUnits="userSpaceOnUse" x1="{x0}" y1="0" x2="{x1}" y2="0">'
+            '<stop offset="0" stop-color="#B9C7E6" stop-opacity=".06"/><stop offset=".5" stop-color="#B9C7E6" stop-opacity=".22"/>'
+            '<stop offset="1" stop-color="#B9C7E6" stop-opacity=".1"/></linearGradient>')
+    mid = (top + bottom - 8) / 2
+    beam = (f'<ellipse class="beam" cx="{x0 - 20}" cy="{mid}" rx="44" ry="{(bottom - top) / 2 + 10}" '
+            'fill="url(#pool)" opacity="0"/>')
+    about = ", ".join(p["label"] for p in projects)
+    label = html.escape(f"{NAME}. A timeline of the days with commits in {about}.")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" font-family="{FONT}" '
+            f'role="img" aria-label="{label}" data-start="{start}" data-span="{span}" data-x0="{x0}" data-x1="{x1}">\n'
+            f'<style>{STYLE.format(span=x1 - x0 + 40)}</style><defs>{defs}</defs>'
+            f'<rect width="{w}" height="{h}" rx="14" fill="#090B10"/>'
+            f'<rect x=".5" y=".5" width="{w - 1}" height="{h - 1}" rx="13.5" fill="none" stroke="#FFF" stroke-opacity=".07"/>\n'
+            + "\n".join(body + halos + [beam] + lanes) + "\n</svg>\n")
 
 
 def main():
-    days = fetch()
-    for name, layout in LAYOUTS.items():
-        with open(os.path.join(ROOT, "assets", f"{name}.svg"), "w", encoding="utf-8") as f:
-            f.write(card(days, layout))
-    print(f"days: {len(days)}\nactive days: {sum(n > 0 for n in days)}\ncontributions: {sum(days):,}")
+    today = dt.datetime.now(KST).date()
+    projects = fetch(today)
+    for name, narrow in (("timeline", False), ("timeline-narrow", True)):
+        drawing = card(projects, today, narrow)
+        for folder in ("assets", "docs"):
+            os.makedirs(os.path.join(ROOT, folder), exist_ok=True)
+            with open(os.path.join(ROOT, folder, f"{name}.svg"), "w", encoding="utf-8") as f:
+                f.write(drawing)
+    for p in projects:
+        print(f"{p['label']}: {p['rank'][0]} days in the last {RECENT}, {p['rank'][1]} commits in the window")
 
 
 if __name__ == "__main__":

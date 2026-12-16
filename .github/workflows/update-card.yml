@@ -2,7 +2,7 @@ name: Update profile card
 
 on:
   schedule:
-    - cron: "17 21 * * *" # every day at 06:17 KST
+    - cron: "17 * * * *" # every hour; commits only when the drawing changed
   workflow_dispatch:
 
 permissions:
@@ -19,14 +19,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Redraw the card from the public contribution calendar
+      - name: Redraw the timeline from my public repositories
         env:
+          GH_TOKEN: ${{ github.token }}
           GH_LOGIN: ${{ github.repository_owner }}
         run: python3 scripts/build_card.py
 
       - name: Commit only when the card changed
         run: |
-          git add assets
+          git add assets docs
           if git diff --cached --quiet; then
             echo "Card is already up to date."
             exit 0
