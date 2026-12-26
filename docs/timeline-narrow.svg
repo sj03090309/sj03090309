@@ -47,7 +47,7 @@
 <ellipse class="halo" cx="343.2" cy="260" rx="30.0" ry="52.0" fill="url(#pool)" style="--t:2.92s;--p:12.74s"/>
 <ellipse class="halo" cx="364.9" cy="260" rx="26.6" ry="43.8" fill="url(#pool)" style="--t:3.11s;--p:13.35s"/>
 <ellipse class="halo" cx="372.0" cy="260" rx="30.0" ry="52.0" fill="url(#pool)" style="--t:3.17s;--p:13.55s"/>
-<ellipse class="halo" cx="386.0" cy="260" rx="19.0" ry="25.2" fill="url(#pool)" style="--t:3.28s;--p:13.94s"/>
+<ellipse class="halo" cx="387.9" cy="260" rx="30.0" ry="52.0" fill="url(#pool)" style="--t:3.30s;--p:14.00s"/>
 <ellipse class="halo" cx="72.0" cy="366" rx="23.8" ry="37.0" fill="url(#pool)" style="--t:0.64s;--p:5.12s"/>
 <ellipse class="halo" cx="77.0" cy="366" rx="27.2" ry="45.3" fill="url(#pool)" style="--t:0.68s;--p:5.26s"/>
 <ellipse class="halo" cx="93.8" cy="366" rx="25.8" ry="41.8" fill="url(#pool)" style="--t:0.82s;--p:5.74s"/>
@@ -63,10 +63,10 @@
 <ellipse class="halo" cx="334.0" cy="578" rx="30.0" ry="52.0" fill="url(#pool)" style="--t:2.84s;--p:12.48s"/>
 <ellipse class="halo" cx="340.0" cy="578" rx="18.1" ry="23.1" fill="url(#pool)" style="--t:2.90s;--p:12.65s"/>
 <ellipse class="beam" cx="12" cy="384.0" rx="44" ry="222.0" fill="url(#pool)" opacity="0"/>
-<g class="lane" data-name="ContextOS" data-url="https://github.com/sj03090309/ContextOS" data-base="260" data-total="282">
+<g class="lane" data-name="ContextOS" data-url="https://github.com/sj03090309/ContextOS" data-base="260" data-total="328">
 <text x="32" y="198" font-size="15" fill="#E8EAF0" text-anchor="start" font-weight="600">ContextOS</text>
 <text x="32" y="214" font-size="12" fill="#858C9C" text-anchor="start">leaner context for AI coding</text>
-<text x="388" y="198" font-size="12" fill="#B4BAC8" text-anchor="end" class="count">282 commits</text>
+<text x="388" y="198" font-size="12" fill="#B4BAC8" text-anchor="end" class="count">328 commits</text>
 <line x1="32" y1="260" x2="388" y2="260" stroke="url(#horizon)"/>
 <g class="ray" data-day="7" data-n="1" data-h="7.9" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:0.42s;--p:4.39s"><line x1="46.0" y1="260" x2="46.0" y2="252.1" stroke-opacity="0.59"/><line x1="46.0" y1="263" x2="46.0" y2="264.7" stroke-opacity="0.13"/></g>
 <g class="ray" data-day="8" data-n="13" data-h="18.2" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:0.43s;--p:4.45s"><line x1="48.0" y1="260" x2="48.0" y2="241.8" stroke-opacity="1.00"/><line x1="48.0" y1="263" x2="48.0" y2="267.0" stroke-opacity="0.22"/></g>
@@ -112,6 +112,7 @@
 <g class="ray" data-day="172" data-n="9" data-h="15.8" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:3.20s;--p:13.66s"><line x1="376.0" y1="260" x2="376.0" y2="244.2" stroke-opacity="0.89"/><line x1="376.0" y1="263" x2="376.0" y2="266.5" stroke-opacity="0.20"/></g>
 <g class="ray" data-day="173" data-n="8" data-h="15.1" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:3.22s;--p:13.72s"><line x1="378.0" y1="260" x2="378.0" y2="244.9" stroke-opacity="0.85"/><line x1="378.0" y1="263" x2="378.0" y2="266.3" stroke-opacity="0.19"/></g>
 <g class="ray" data-day="177" data-n="2" data-h="9.6" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:3.28s;--p:13.94s"><line x1="386.0" y1="260" x2="386.0" y2="250.4" stroke-opacity="0.62"/><line x1="386.0" y1="263" x2="386.0" y2="265.1" stroke-opacity="0.14"/></g>
+<g class="ray" data-day="178" data-n="46" data-h="30.6" stroke="#E6EDFF" stroke-width="1.5" stroke-linecap="round" style="transform-origin:0 260px;--w:1.5px;--t:3.30s;--p:14.00s"><line x1="388.0" y1="260" x2="388.0" y2="229.4" stroke-opacity="1.00"/><line x1="388.0" y1="263" x2="388.0" y2="269.7" stroke-opacity="0.22"/></g>
 <circle class="pulse" cx="388" cy="260" r="2.5" fill="#E6EDFF"/><circle cx="388" cy="260" r="2.5" fill="#E6EDFF"/></g>
 <g class="lane" data-name="AI Dev Team" data-url="https://github.com/sj03090309/AI_team" data-base="366" data-total="211">
 <text x="32" y="304" font-size="15" fill="#E8EAF0" text-anchor="start" font-weight="600">AI Dev Team</text>
